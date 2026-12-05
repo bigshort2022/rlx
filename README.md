@@ -89,6 +89,35 @@ from rlx.environments.minatar import Breakout
 
 The top-level `rlx` package also re-exports the core algorithms and their configs (`from rlx import PPO, PPOConfig`).
 
+## Bounded inference benchmarks
+
+`rlx.inference` sends public task requirements and accepted predecessor artifacts to a model over HTTP. It interprets proposals as bounded JSON recipes, not executable code. Private fixtures stay local. The synthetic business suite checks overdue invoice balances and SLA breaches with independent cases over 11- and 12-stage workflows.
+
+`benchmarks/serve_cached.py` supervises a temporary offline MLX-LM server for either of two pinned snapshots already in the Hugging Face cache. Use the benchmark mini (`Mac16,11`), an environment with MLX-LM 0.31.3 and `psutil`, and a new private directory. Configure the **expected** hostname and account independently before starting it:
+
+```bash
+export RLX_MINI_HOSTNAME=your-mini-hostname RLX_MINI_ACCOUNT=your-mini-account
+RUN=$(mktemp -d)
+mkdir -m 700 "$RUN/server"
+python -m benchmarks.serve_cached --run-dir "$RUN/server" --variant 27b \
+  --prefill-step-size 1024 --prompt-cache-size 1
+```
+
+When the server reports `RLX_SERVER_READY`, run the campaign from another terminal. Set `RUN` to the same run directory and `SNAPSHOT` to the model path in its private `server/ready.json`. The campaign requires a real `mlx-data-axi` executable.
+
+```bash
+python -m benchmarks.run_inference \
+  --data-command mlx-data-axi --endpoint http://127.0.0.1:8098/v1 \
+  --model "$SNAPSHOT" --server-receipt "$RUN/server/ready.json" \
+  --task-suite business --task-seed 2027 --task-variants 2 \
+  --prompt-style compact --response-tokens 512 --max-tokens 12288 \
+  --workflow-timeout 600 --output "$RUN/business"
+```
+
+Business runs default to fixed-retry evaluation without policy training. The compact prompt keeps public requirements, prior accepted results, and retry feedback, while moving the common recipe syntax into a reusable prefix. Full prompts remain the default. `python -m benchmarks.probe_inference --help` describes bounded development probes that report first exposure separately from exact replay.
+
+The server binds to loopback, monitors sampled process memory and available host memory, and reaps its own child when interrupted or when its lease ends. Allocator settings in the readiness receipt are **requests**, not guaranteed effective caps for every MLX-LM generation path. Use Ctrl-C in the server terminal after the run. Keep `ready.json`, campaign receipts and private fixtures local; do not interpret synthetic results as financial or production evidence.
+
 ## Project layout
 
 | Path | What's inside |
@@ -98,6 +127,8 @@ The top-level `rlx` package also re-exports the core algorithms and their config
 | `rlx/buffers/` | `RolloutBuffer` (on-policy) and `ReplayBuffer` (off-policy) |
 | `rlx/utils/` | Action distributions, the `Logger`, and shared helpers (GAE, returns, `soft_update`) |
 | `examples/` | One runnable training script per algorithm |
+| `rlx/inference/` | Bounded inference controller, transport, task generation, and recipe verifier |
+| `benchmarks/` | Offline model supervisor, campaign driver, and latency probes |
 
 ## Contributing
 
